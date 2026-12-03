@@ -395,10 +395,32 @@ namespace com.aa.tvshows.Helper
             return details;
         }
 
+        /// <summary>
+        /// The show's IMDb id (e.g. "tt7631058"), or null if it can't be resolved. Accepts a plain
+        /// numeric TMDB show id ("84773"), a show link ("tmdb://tv/84773"), or an episode link
+        /// ("tmdb://tv/84773/season/3/episode/8") -- episode links are resolved to their show, since
+        /// TMDB's external_ids is a show-level endpoint; it has no separate per-episode IMDb id.
+        /// </summary>
         public static async Task<string> GetImdbId(string tmdbId)
         {
             if (string.IsNullOrWhiteSpace(tmdbId)) return null;
-            var json = await GetJsonAsync($"/tv/{tmdbId}", new Dictionary<string, string> { ["append_to_response"] = "external_ids" });
+
+            int showId;
+            if (tmdbId.StartsWith(LinkScheme, StringComparison.OrdinalIgnoreCase))
+            {
+                if (TryParseEpisodeLink(tmdbId, out int epShowId, out _, out _))
+                    showId = epShowId;
+                else if (TryParseShowLink(tmdbId, out int plainShowId))
+                    showId = plainShowId;
+                else
+                    return null;
+            }
+            else if (!int.TryParse(tmdbId, out showId))
+            {
+                return null;
+            }
+
+            var json = await GetJsonAsync($"/tv/{showId}", new Dictionary<string, string> { ["append_to_response"] = "external_ids" });
             if (json == null) return null;
 
             return json["external_ids"]?.Value<string>("imdb_id");
