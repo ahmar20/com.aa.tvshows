@@ -1,35 +1,57 @@
 # Street Media
-Free and Open Source Android App
 
-This is a hobby-app made for learning purposes. There is no affiliation to any person or business in any case.
+A free, open-source, native Android app for browsing TV shows — powered by [The Movie Database (TMDB)](https://www.themoviedb.org/). Hobby project, no affiliation to any person or business.
 
-This project is being maintained by me (actively) as much as possible considering I have multiple projects on my hands, my everyday work and life etc. This readme needs an overhaul since the basic web scraping methodology has been ported to TMDb API endpoints. The app has been redesigned, however, currently the app is limited to only fetch TV Shows and their info. Implementing steamtable sources is under development and will be fixed in due time. If you can help me out by submitting a PR, you are welcome.
+[![Latest release](https://img.shields.io/github/v/release/ahmar20/com.aa.tvshows?label=release&color=brightgreen)](https://github.com/ahmar20/com.aa.tvshows/releases/latest)
+[![Downloads (total)](https://img.shields.io/github/downloads/ahmar20/com.aa.tvshows/total?label=downloads%20%28total%29)](https://github.com/ahmar20/com.aa.tvshows/releases)
+[![Downloads (latest)](https://img.shields.io/github/downloads/ahmar20/com.aa.tvshows/latest/total?label=downloads%20%28latest%29)](https://github.com/ahmar20/com.aa.tvshows/releases/latest)
+[![Stars](https://img.shields.io/github/stars/ahmar20/com.aa.tvshows?style=flat)](https://github.com/ahmar20/com.aa.tvshows/stargazers)
+[![Forks](https://img.shields.io/github/forks/ahmar20/com.aa.tvshows?style=flat)](https://github.com/ahmar20/com.aa.tvshows/network/members)
+[![Open issues](https://img.shields.io/github/issues/ahmar20/com.aa.tvshows)](https://github.com/ahmar20/com.aa.tvshows/issues)
+[![Last commit](https://img.shields.io/github/last-commit/ahmar20/com.aa.tvshows)](https://github.com/ahmar20/com.aa.tvshows/commits)
+[![Top language](https://img.shields.io/github/languages/top/ahmar20/com.aa.tvshows)](#)
+![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-3DDC84?logo=android&logoColor=white)
+![.NET](https://img.shields.io/badge/.NET%20for%20Android-net10.0-512BD4?logo=dotnet&logoColor=white)
 
-~~The app is freely available to download at [XDA Labs](https://www.xda-developers.com/xda-labs/). Due to non-availibility of XDA Labs, the app shall be offered through other platforms and the~~ ~~links will be available here in time. The XDA Forum for the app is [here](https://forum.xda-developers.com/android/apps-games/app-street-media-tv-streaming-app-t3937429/) and you can reach me~~ ~~there for discussions / improvements / suggestions etc.~~
+> **Status: in active development.** This started years ago as a web-scraping-based streaming app. It has since been rebuilt on the TMDB API — there is no web-scraping and streaming is based on web-embeddable links. See [What it does](#what-it-does) below for where things actually stand.
 
-~~[![Build status](https://build.appcenter.ms/v0.1/apps/0bcf4bd8-a538-439d-ac75-d62167a00cde/branches/master/badge)](https://appcenter.ms)~~
+## What it does
 
-~~# App Details~~
-~~The app does not ask for any permissions because no special permission is needed. The only permissions that are required are for WiFi/Network State and Internet. The app currently stores data~~ ~~within the app cache/directory which is available to every app as permanent storage.~~
+- **Browse** trending/popular TV shows, by genre, along with search.
+- **Show detail**: overview, seasons, episode list with air dates, images, streaming.
+- **Schedule tab**: upcoming episodes for the shows you follow.
+- **Favorites/watchlist**, with background notifications when a favorite show's next episode airs.
+- **TV (Android TV / Leanback) support**: a left-rail navigation layout alongside the phone bottom-bar, so the app works on both form factors from one codebase (Not tested on TV yet).
+- Background metadata refresh and local caching, so the show list stays warm between launches without re-hitting the TMDB API every time.
 
-~~This app was made possible with countless searches on Google, StackOverflow and some Open Source libraries.~~
-~~The app is being developed on VS Community 2022 with ~~Xamarin~~ .NET for Android.~~
+## Requirements
 
-~~The libraries included in the app are:~~
-~~1. [AndroidX for .NET for Android](https://github.com/xamarin/AndroidX)~~
-~~2. [Html Agility Pack](https://github.com/zzzprojects/html-agility-pack)~~
-~~3. [Javascript Interpreter for .NET](https://github.com/sebastienros/jint)~~
-~~4. [Newtonsoft Json](https://github.com/JamesNK/Newtonsoft.Json)~~
-~~5. [Glide](https://github.com/bumptech/glide)~~
-~~6. [.NET Roslyn](https://github.com/dotnet/roslyn)~~
-~~7. [ExoPlayer for Xamarin](https://github.com/Baseflow/ExoPlayerXamarin)~~
+- Android 8.0 (API 26) or later. Also runs on Android TV (testing in progress).
+- Your own [TMDB API key](https://www.themoviedb.org/settings/api) if you're building from source (see below).
 
-# Troubleshooting Guide
-If, for some reason, you experience problems and you cannot stream anything, or the app does not show any data, then it is recommended to use a VPN service for the app. I personally use [hide.me](https://hide.me) (use my [referral](https://ref.hide.io/VbpZ8L)) and they provide 10GB of monthly free data to those who sign-up for a free account.
+## Installing without building
 
-If you experience any other issues, for example: crashes etc. or weird behavior from the app, then you can head to Issues above and create an issue with as much detail as possible.
+Prebuilt APKs are attached to each [Release](https://github.com/ahmar20/com.aa.tvshows/releases) — download the latest `.apk` and sideload it. The streaming sources are included from a private repo for now, which are only available in the prebuilt apk.
 
-# Disclaimer/Legal Issues
-No content in the app is being hosted by me or any entity, person or business, related to me. The content is available on Internet and can be freely accessed.
+## Building from source
 
-If you have any legal issues with the content then please take it to the actual servers/websites hosting the content on their web servers.
+1. Install Visual Studio 2022 (17.8+) with the **.NET Multi-platform App UI development** workload, or just the .NET SDK with `dotnet workload install android`.
+2. Get a free [TMDB API key](https://www.themoviedb.org/settings/api) and add it where `Helper/Secrets` expects it (not committed to the repo).
+3. Clone the repo and open `com.aa.tvshows.slnx`.
+4. Build/deploy `com.aa.tvshows` to a device or emulator (API 26+).
+
+Built with .NET for Android (`net10.0-android`), AndroidX, Material Components, and [TMDB](https://www.themoviedb.org/)'s API for all show/episode data.
+
+## Troubleshooting
+
+If the app shows no data or seems stuck, it's almost always a TMDB connectivity issue in your region. For anything else (crashes, odd behavior), please open an [Issue](https://github.com/ahmar20/com.aa.tvshows/issues) with as much detail as you can.
+
+## Contributing
+
+Issues and pull requests are welcome — this is a hobby project maintained in whatever time is available alongside everyday work, so there's plenty of room to help (UI polish, dead-code cleanup from the pre-TMDB era, new features).
+
+## Legal
+
+All show/episode metadata and artwork is sourced from [TMDB](https://www.themoviedb.org/) via their public API. This app does not host any media content. All the content is available on publicly available websites.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
