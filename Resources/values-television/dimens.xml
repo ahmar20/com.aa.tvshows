@@ -7,6 +7,7 @@
   <dimen name="row_gap">14dp</dimen>
   <dimen name="card_focus_pad">14dp</dimen>
   <dimen name="card_corner">8dp</dimen>
+  <dimen name="grid_side_padding">48dp</dimen>
 
   <dimen name="card_poster_width">120dp</dimen>
   <dimen name="card_poster_height">180dp</dimen>

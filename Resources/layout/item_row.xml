@@ -41,8 +41,10 @@
             android:clickable="true" />
     </LinearLayout>
 
-    <!-- padding top/bottom + clipChildren=false leave room for the TV focus scale-up -->
-    <androidx.recyclerview.widget.RecyclerView
+    <!-- padding top/bottom + clipChildren=false leave room for the TV focus scale-up. Also keeps
+         Left/Right focus from escaping into another row at the first/last card (see
+         BoundedHorizontalRecyclerView). -->
+    <com.aa.tvshows.Helper.BoundedHorizontalRecyclerView
         android:id="@+id/row_list"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

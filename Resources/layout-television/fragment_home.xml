@@ -35,20 +35,19 @@
         <LinearLayout
             android:id="@+id/hero_info"
             android:layout_width="520dp"
-            android:layout_height="0dp"
-            android:layout_weight="4.6"
+            android:layout_height="wrap_content"
             android:orientation="vertical"
             android:gravity="bottom"
             android:paddingStart="@dimen/screen_margin"
             android:paddingTop="24dp"
-            android:paddingBottom="6dp">
+            android:paddingBottom="12dp">
 
             <TextView
                 android:id="@+id/hero_title"
                 style="@style/Text.Display"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:maxLines="2"
+                android:maxLines="1"
                 android:ellipsize="end" />
 
             <LinearLayout
@@ -80,41 +79,26 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
+                android:minLines="2"
                 android:maxLines="2"
                 android:ellipsize="end" />
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:orientation="horizontal">
-                <TextView
-                    android:id="@+id/hero_btn_details"
-                    style="@style/Widget.App.Button"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:drawableStart="@drawable/ic_info"
-                    android:text="@string/action_details" />
-                <TextView
-                    android:id="@+id/hero_btn_list"
-                    style="@style/Widget.App.Button.Secondary"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:drawableStart="@drawable/ic_add"
-                    android:text="@string/action_add_list" />
-            </LinearLayout>
         </LinearLayout>
 
-        <androidx.recyclerview.widget.RecyclerView
+        <!-- Clips to its own bounds: rows scrolled above the top edge disappear instead of being drawn
+             over the hero. Small top padding (clipToPadding=false) gives the focused row room under the
+             hero so its top is not cut off, and the same at the bottom. The view also hard-clips itself
+             (ClipBounds) so nothing is ever drawn over the hero. SnappingRowsRecyclerView snaps
+             the focused row to the top padding edge. The hero above is wrap_content (title 1 line,
+             overview exactly 2) so its height never varies. -->
+        <com.aa.tvshows.Helper.SnappingRowsRecyclerView
             android:id="@+id/home_rows"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="5.4"
-            android:clipChildren="false"
+            android:layout_weight="1"
             android:clipToPadding="false"
             android:overScrollMode="never"
-            android:paddingBottom="240dp" />
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp" />
     </LinearLayout>
 
     <ProgressBar

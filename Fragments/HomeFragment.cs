@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Android.Content;
@@ -27,7 +28,7 @@ namespace com.aa.tvshows.Fragments
         bool isTv;
         View heroContainer; // tv only: the whole fixed hero, hidden until the first row arrives
         ImageView heroImage;
-        TextView heroTitle, heroMeta, heroOverview, heroDetails, heroList;
+        TextView heroTitle, heroMeta, heroOverview;
         TextView tvHeroRating; // TV hero only; the phone hero's rating chip is bound inside HeroHolder
         View topBar;
         ColorDrawable topBarBackground;
@@ -40,6 +41,7 @@ namespace com.aa.tvshows.Fragments
         MediaCard heroCard;
         bool heroInList;
         int loadVersion;
+        string homeRowsSignature; // the rows setting this screen was last loaded with
         CancellationTokenSource focusDebounce;
 
         public override View OnCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState)
@@ -51,7 +53,7 @@ namespace com.aa.tvshows.Fragments
             progress = view.FindViewById<ProgressBar>(Resource.Id.home_progress);
             emptyView = view.FindViewById<LinearLayoutCompat>(Resource.Id.home_empty_view);
 
-            rows.SetLayoutManager(new LinearLayoutManager(Context));
+            rows.SetLayoutManager(isTv ? new RowsLayoutManager(Context) : new LinearLayoutManager(Context));
             adapter = new HomeRowsAdapter(isTv);
             adapter.CardClick += card => AppView.HandleItemShowEpisodeClick(card, Context);
             adapter.CardFocused += OnCardFocused;
@@ -67,10 +69,6 @@ namespace com.aa.tvshows.Fragments
                 tvHeroRating = view.FindViewById<TextView>(Resource.Id.hero_rating);
                 heroMeta = view.FindViewById<TextView>(Resource.Id.hero_meta);
                 heroOverview = view.FindViewById<TextView>(Resource.Id.hero_overview);
-                heroDetails = view.FindViewById<TextView>(Resource.Id.hero_btn_details);
-                heroList = view.FindViewById<TextView>(Resource.Id.hero_btn_list);
-                heroDetails.Click += (s, e) => { if (heroCard != null) AppView.HandleItemShowEpisodeClick(heroCard, Context); };
-                heroList.Click += async (s, e) => await ToggleHeroListAsync();
             }
             else
             {
@@ -101,6 +99,12 @@ namespace com.aa.tvshows.Fragments
         public override void OnResume()
         {
             base.OnResume();
+            // came back from Settings with a different set of rows chosen
+            if (homeRowsSignature != null && homeRowsSignature != StorageData.GetHomeRowsSignature())
+            {
+                _ = LoadAsync();
+                return;
+            }
             _ = RefreshHeroListStateAsync();
         }
 
@@ -114,6 +118,7 @@ namespace com.aa.tvshows.Fragments
         async Task LoadAsync()
         {
             var version = ++loadVersion;
+            homeRowsSignature = StorageData.GetHomeRowsSignature();
             adapter.Clear();
             heroCard = null;
             if (isTv) heroContainer.Visibility = ViewStates.Invisible;
@@ -122,12 +127,23 @@ namespace com.aa.tvshows.Fragments
 
             var requests = TMDbClient.StartHomeRowRequests();
             var anyRow = false;
-            foreach (var request in requests)
+            // All requests were already fired off together in StartHomeRowRequests - they're racing
+            // in parallel regardless of what order we await them in. Waiting on them in strict list
+            // order meant a single slow row (often just network variance, not anything actually wrong)
+            // blocked every row after it from appearing even once its own data was sitting ready. This
+            // adds each row to the screen as soon as its own request finishes, in whatever order that
+            // turns out to be, so a slow row only holds up itself.
+            var pending = requests.ToDictionary(r => r.Data, r => r);
+            while (pending.Count > 0)
             {
+                var finished = await Task.WhenAny(pending.Keys);
+                var request = pending[finished];
+                pending.Remove(finished);
+
                 CardPage page = null;
                 try
                 {
-                    page = await request.Data;
+                    page = await finished;
                 }
                 catch (Exception)
                 {
@@ -137,6 +153,8 @@ namespace com.aa.tvshows.Fragments
                 if (page == null || page.Items.Count == 0) continue;
 
                 adapter.AddRow(new HomeRow { Title = request.Title, Style = request.Style, Items = page.Items, Endpoint = request.Endpoint, Query = request.Query });
+                // start fetching this row's images now, instead of when the user scrolls to them
+                CardImages.Preload(Context, page.Items, request.Style == CardStyle.Wide ? CardLayout.Wide : CardLayout.Poster);
                 if (!anyRow)
                 {
                     anyRow = true;
@@ -249,15 +267,8 @@ namespace com.aa.tvshows.Fragments
         void ShowListState(bool inList)
         {
             heroInList = inList;
-            if (isTv)
-            {
-                heroList.Text = GetString(inList ? Resource.String.action_in_list : Resource.String.action_add_list);
-                heroList.SetCompoundDrawablesRelativeWithIntrinsicBounds(inList ? Resource.Drawable.ic_check : Resource.Drawable.ic_add, 0, 0, 0);
-            }
-            else
-            {
-                adapter.SetHeroListState(inList);
-            }
+            // the TV hero has no buttons any more, only the phone hero shows list state
+            if (!isTv) adapter.SetHeroListState(inList);
         }
 
         async Task ToggleHeroListAsync()

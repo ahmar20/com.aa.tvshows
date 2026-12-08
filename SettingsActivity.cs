@@ -74,6 +74,21 @@ namespace com.aa.tvshows
 				SummaryOn = "Latest episode will be listed first"
 			});
 
+			var homeCategory = new PreferenceCategory(Activity) { Title = "Home Screen" };
+			PreferenceScreen.AddPreference(homeCategory);
+			var choices = TMDbClient.HomeRowChoices();
+			var homeRowsPref = new MultiSelectListPreference(Activity)
+			{
+				Key = StorageData.HomeRowsPref,
+				Title = "Home screen rows",
+				DialogTitle = "Home screen rows",
+				Summary = "Choose which rows (including genres) appear on the home screen. Fewer rows load faster."
+			};
+			homeRowsPref.SetEntries(choices.Select(c => c.Title).ToArray());
+			homeRowsPref.SetEntryValues(choices.Select(c => c.Key).ToArray());
+			homeRowsPref.Values = StorageData.GetHomeRows();
+			homeCategory.AddPreference(homeRowsPref);
+
 			var mediaCategory = new PreferenceCategory(Activity) { Title = "Media Player" };
 			PreferenceScreen.AddPreference(mediaCategory);
 			mediaCategory.AddPreference(new CheckBoxPreference(Activity)

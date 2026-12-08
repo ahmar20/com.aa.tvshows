@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One continuous dark wash over the whole TV show page, so the title, season list and episode list
+     all sit on the same backdrop instead of in separate panels. angle=270 runs top (start) to bottom (end). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:startColor="#B3141414"
+        android:centerColor="#D9141414"
+        android:endColor="#F2141414" />
+</shape>

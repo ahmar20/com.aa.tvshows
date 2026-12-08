@@ -24,6 +24,8 @@
             android:clipChildren="false"
             android:clipToPadding="false"
             android:overScrollMode="never"
+            android:paddingStart="@dimen/grid_side_padding"
+            android:paddingEnd="@dimen/grid_side_padding"
             android:paddingTop="12dp"
             android:paddingBottom="16dp" />
 

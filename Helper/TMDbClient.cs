@@ -23,7 +23,8 @@ namespace com.aa.tvshows.Helper
 
         const string ApiBase = "https://api.themoviedb.org/3";
         const string ImageBase = "https://image.tmdb.org/t/p/";
-        const string PosterSize = "w500";
+        // card posters are only ~120dp wide on TV, so w342 is already more than enough pixels (w500 was roughly double the bytes per poster across ~260 cards)
+        const string PosterSize = "w342";
         // TMDB only serves stills in w92 / w185 / w300 / original
         const string StillSize = "w300";
         const string StillLargeSize = "original";
@@ -31,6 +32,17 @@ namespace com.aa.tvshows.Helper
         const double RequestTimeoutSeconds = 15;
 
         public const string LinkScheme = "tmdb://tv/";
+
+        static TMDbClient()
+        {
+            // Android's HttpURLConnection-based stack (used under AndroidMessageHandler) defaults to
+            // a small number of concurrent connections per host. The home screen fires off well over
+            // a dozen requests to TMDB at once -- one per row -- so with the default cap most of them
+            // just sit queued behind the first few instead of actually running in parallel, which is
+            // what makes the home screen feel slow to fill in. Raise it before the very first request
+            // goes out (this runs once, the first time this class is touched).
+            Java.Lang.JavaSystem.SetProperty("http.maxConnections", "24");
+        }
 
         static HttpClient _client;
         static HttpClient Client => _client ??= new HttpClient();
@@ -365,9 +377,9 @@ namespace com.aa.tvshows.Helper
 
             if (json["seasons"] != null)
             {
-                // "Specials" (season 0) goes last so Season 1 is the first thing people see
-                foreach (var season in json["seasons"].OrderBy(s => s.Value<int>("season_number") == 0 ? 1 : 0)
-                                                      .ThenBy(s => s.Value<int>("season_number")))
+                // TMDB files all special episodes under season 0 ("Specials"); only the regular seasons are shown
+                foreach (var season in json["seasons"].Where(s => s.Value<int>("season_number") != 0)
+                                                      .OrderBy(s => s.Value<int>("season_number")))
                 {
                     var seasonNumber = season.Value<int>("season_number");
                     details.Seasons.Add(new SeasonData
@@ -553,12 +565,31 @@ namespace com.aa.tvshows.Helper
 
         // ---------------- card based listings (browse UI) ----------------
 
-        // TMDB's own TV genre ids are stable; names are only a fallback for when the genre list is not cached yet.
+        // TMDB's own TV genre ids are stable, so the Settings list of genre rows needs no network call.
         static readonly (int Id, string Name)[] HomeGenres =
         {
-            (18, "Drama"), (35, "Comedy"), (10765, "Sci-Fi & Fantasy"), (80, "Crime"),
-            (10759, "Action & Adventure"), (16, "Animation"), (9648, "Mystery"), (99, "Documentary")
+            (10759, "Action & Adventure"), (16, "Animation"), (35, "Comedy"), (80, "Crime"),
+            (99, "Documentary"), (18, "Drama"), (10751, "Family"), (10762, "Kids"),
+            (9648, "Mystery"), (10763, "News"), (10764, "Reality"), (10765, "Sci-Fi & Fantasy"),
+            (10766, "Soap"), (10767, "Talk"), (10768, "War & Politics"), (37, "Western")
         };
+
+        static readonly (string Key, string Title, CardStyle Style, string Endpoint, string Badge)[] FixedHomeRows =
+        {
+            ("trending", "Trending This Week", CardStyle.Poster, "/trending/tv/week", null),
+            ("popular", "Popular", CardStyle.Poster, "/tv/popular", null),
+            ("top_rated", "Top Rated", CardStyle.Poster, "/tv/top_rated", null),
+            ("on_the_air", "Currently Airing", CardStyle.Poster, "/tv/on_the_air", null),
+            ("airing_today", "New Episodes Today", CardStyle.Wide, "/tv/airing_today", "NEW EPISODE")
+        };
+
+        /// <summary>Every row the user can switch on in Settings, as (key, title).</summary>
+        public static List<(string Key, string Title)> HomeRowChoices()
+        {
+            var list = FixedHomeRows.Select(r => (r.Key, r.Title)).ToList();
+            list.AddRange(HomeGenres.Select(g => ("genre_" + g.Id, g.Name)));
+            return list;
+        }
 
         private static MediaCard MapCard(JToken s, Dictionary<int, string> genres, string badge = null)
         {
@@ -608,18 +639,22 @@ namespace com.aa.tvshows.Helper
         /// carries the endpoint/query/badge it was built from, so "View All" can replay it, paginated.</summary>
         public static List<HomeRowRequest> StartHomeRowRequests()
         {
-            var rows = new List<HomeRowRequest>
+            // only the rows picked in Settings are requested at all (3 by default), so a short home
+            // screen is also a faster one
+            var wanted = StorageData.GetHomeRows();
+            var rows = new List<HomeRowRequest>();
+            foreach (var row in FixedHomeRows)
             {
-                new HomeRowRequest("Trending This Week", CardStyle.Poster, "/trending/tv/week", null, null),
-                new HomeRowRequest("Popular", CardStyle.Poster, "/tv/popular", null, null),
-                new HomeRowRequest("New Episodes Today", CardStyle.Wide, "/tv/airing_today", null, "NEW EPISODE"),
-                new HomeRowRequest("Currently Airing", CardStyle.Poster, "/tv/on_the_air", null, null),
-                new HomeRowRequest("Top Rated", CardStyle.Poster, "/tv/top_rated", null, null)
-            };
+                if (wanted.Contains(row.Key))
+                    rows.Add(new HomeRowRequest(row.Title, row.Style, row.Endpoint, null, row.Badge));
+            }
             foreach (var genre in HomeGenres)
             {
-                rows.Add(new HomeRowRequest(genre.Name, CardStyle.Poster, "/discover/tv",
-                    new Dictionary<string, string> { ["with_genres"] = genre.Id.ToString(), ["sort_by"] = "popularity.desc" }, null));
+                if (wanted.Contains("genre_" + genre.Id))
+                {
+                    rows.Add(new HomeRowRequest(genre.Name, CardStyle.Poster, "/discover/tv",
+                        new Dictionary<string, string> { ["with_genres"] = genre.Id.ToString(), ["sort_by"] = "popularity.desc" }, null));
+                }
             }
             return rows;
         }

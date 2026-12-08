@@ -180,8 +180,17 @@ namespace com.aa.tvshows.Helper
                 }
             }
 
-            var url = layout == CardLayout.Wide ? card.Backdrop("w780") ?? card.Poster("w342") : card.Poster("w342");
-            AppView.LoadPicture(image, url);
+            var url = CardImages.Url(card, layout);
+            if (gridCellWidth > 0)
+            {
+                AppView.LoadPicture(image, url);
+            }
+            else
+            {
+                // home-row tile: fixed size, requested exactly as CardImages.Preload does so it hits the cache
+                CardImages.Size(ItemView.Context, layout, out var w, out var h);
+                AppView.LoadPicture(image, url, w, h);
+            }
 
             title.Text = card.Title;
             // wide tiles always carry their title; poster tiles only need it when there is no artwork

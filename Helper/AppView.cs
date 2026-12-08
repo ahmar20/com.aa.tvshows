@@ -172,9 +172,16 @@ namespace com.aa.tvshows.Helper
         /// Loads artwork into a tile, hero or thumbnail. The view's own background (the dark card shape)
         /// is the placeholder, so tiles never flash a loading image; a missing url just leaves it blank.
         /// </summary>
-        public static void LoadPicture(ImageView imageView, string url)
+        public static void LoadPicture(ImageView imageView, string url) => LoadPicture(imageView, url, 0, 0);
+
+        /// <summary>
+        /// Same, but with an explicit pixel size (instead of waiting to measure the view) so the request
+        /// matches what CardImages.Preload asked for and is served straight from the memory cache.
+        /// </summary>
+        public static void LoadPicture(ImageView imageView, string url, int width, int height)
         {
             if (imageView == null) return;
+            EnsureImageLoader(imageView.Context);
 
             var picasso = Picasso.Get();
             picasso.CancelRequest(imageView);
@@ -183,10 +190,36 @@ namespace com.aa.tvshows.Helper
                 imageView.SetImageDrawable(null);
                 return;
             }
-            picasso.Load(url)
-                .Fit()
-                .CenterCrop()
-                .Into(imageView);
+            var request = picasso.Load(url);
+            if (width > 0 && height > 0) request = request.Resize(width, height);
+            else request = request.Fit();
+            request.CenterCrop().Into(imageView);
+        }
+
+        static bool imageLoaderReady;
+
+        /// <summary>
+        /// Picasso's default memory cache is only ~15% of the app heap, which is too small to keep a whole
+        /// home screen of preloaded posters, so older ones get evicted and re-decoded while scrolling. This
+        /// installs a bigger one (up to a quarter of the heap). Must run before the first Picasso.Get().
+        /// </summary>
+        public static void EnsureImageLoader(Context context)
+        {
+            if (imageLoaderReady || context == null) return;
+            imageLoaderReady = true;
+            try
+            {
+                var maxBytes = Java.Lang.Runtime.GetRuntime().MaxMemory();
+                var cacheBytes = (int)System.Math.Min(maxBytes / 4, 96L * 1024 * 1024);
+                var picasso = new Picasso.Builder(context.ApplicationContext)
+                    .MemoryCache(new Square.Picasso.LruCache(cacheBytes))
+                    .Build();
+                Picasso.SetSingletonInstance(picasso);
+            }
+            catch (System.Exception)
+            {
+                // Picasso was already created elsewhere - keep its default cache.
+            }
         }
 
         public static async void LoadImageIntoView<T>(T imageLink, AppCompatImageView imageView)

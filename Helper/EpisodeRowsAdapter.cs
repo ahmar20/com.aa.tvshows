@@ -65,8 +65,9 @@ namespace com.aa.tvshows.Helper
             row.Overview.Text = episode.EpisodeSummary;
             row.Overview.Visibility = string.IsNullOrWhiteSpace(episode.EpisodeSummary) ? ViewStates.Gone : ViewStates.Visible;
 
-            // Expanded: full overview (no 3-line clip) plus the Play button.
+            // Expanded: full overview, no 3-line clip.
             var isExpanded = expanded.Contains(episode.EpisodeLink);
+            row.Overview.SetMaxLines(isExpanded ? int.MaxValue : 3);
 
             AppView.LoadPicture(row.Thumb, episode.EpisodeImage);
             // no still yet (unaired): show the episode number in its place

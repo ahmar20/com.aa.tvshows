@@ -1,4 +1,5 @@
 using Android.Content;
+using Android.OS;
 using Android.Views;
 using Android.Widget;
 using AndroidX.RecyclerView.Widget;
@@ -22,6 +23,16 @@ namespace com.aa.tvshows.Helper
 
         readonly List<HomeRow> rows = new List<HomeRow>();
         readonly RecyclerView.RecycledViewPool pool = new RecyclerView.RecycledViewPool();
+        // Every row shares the same small set of RowHolders as you scroll (that's the whole point of
+        // the shared RecycledViewPool), so a holder that used to show "Popular" gets reused to show
+        // "Top Rated" a moment later - its horizontal list just keeps whatever scroll position it was
+        // left at, which now belongs to the wrong row. This saves each row's own scroll/focus state,
+        // keyed by its title, whenever a holder is about to show a different row, and restores it when
+        // that row comes back around - so a row you scrolled into stays scrolled there instead of
+        // snapping to some other row's leftover position (or to the start) when you come back to it.
+        readonly Dictionary<string, IParcelable> rowScrollStates = new Dictionary<string, IParcelable>();
+        // the card each row last had focus on (by row title), so moving back into a row lands on it
+        readonly Dictionary<string, int> rowFocusIndex = new Dictionary<string, int>();
         readonly bool isTv;
         bool HasHeader => !isTv;
 
@@ -89,7 +100,16 @@ namespace com.aa.tvshows.Helper
             return new RowHolder(rowView, pool, isTv,
                 row => ViewAllClick?.Invoke(row),
                 card => CardClick?.Invoke(card),
-                (card, rowHolder) => CardFocused?.Invoke(card, rowHolder.AdapterPosition));
+                (card, rowHolder) =>
+                {
+                    var index = rowHolder.IndexOfCard(card);
+                    if (index >= 0 && rowHolder.Row != null)
+                    {
+                        rowHolder.LastFocused = index;
+                        rowFocusIndex[rowHolder.Row.Title] = index;
+                    }
+                    CardFocused?.Invoke(card, rowHolder.AdapterPosition);
+                });
         }
 
         public override void OnBindViewHolder(RecyclerView.ViewHolder holder, int position)
@@ -101,10 +121,27 @@ namespace com.aa.tvshows.Helper
             }
             if (!(holder is RowHolder rowHolder)) return;
 
+            // this holder is about to be repointed at a (possibly different) row - stash whatever
+            // row it was showing's own scroll position under that row's own title first.
+            if (rowHolder.Row != null)
+            {
+                rowScrollStates[rowHolder.Row.Title] = rowHolder.LayoutManager.OnSaveInstanceState();
+            }
+
             var row = rows[HasHeader ? position - 1 : position];
             rowHolder.Title.Text = row.Title;
             rowHolder.Row = row;
+            rowHolder.LastFocused = rowFocusIndex.TryGetValue(row.Title, out var focusIndex) ? focusIndex : 0;
             rowHolder.Adapter.SetItems(row.Items, row.Style == CardStyle.Wide ? CardLayout.Wide : CardLayout.Poster);
+
+            if (rowScrollStates.TryGetValue(row.Title, out var savedState))
+            {
+                rowHolder.LayoutManager.OnRestoreInstanceState(savedState);
+            }
+            else
+            {
+                rowHolder.LayoutManager.ScrollToPosition(0);
+            }
         }
     }
 
@@ -176,17 +213,45 @@ namespace com.aa.tvshows.Helper
     {
         public TextView Title { get; }
         public RecyclerView List { get; }
+        public LinearLayoutManager LayoutManager { get; }
         public CardAdapter Adapter { get; }
         public HomeRow Row { get; set; }
+        /// <summary>Position of the card this row last had focus on.</summary>
+        public int LastFocused { get; set; }
+
+        public int IndexOfCard(MediaCard card)
+        {
+            for (var i = 0; i < Adapter.ItemCount; i++)
+            {
+                if (ReferenceEquals(Adapter.GetItem(i), card)) return i;
+            }
+            return -1;
+        }
+
+        /// <summary>Gives focus to the card this row last had focus on (the first one if none yet).</summary>
+        public void FocusRememberedCard()
+        {
+            if (Adapter.ItemCount == 0) return;
+            var index = Math.Min(Math.Max(LastFocused, 0), Adapter.ItemCount - 1);
+            var holder = List.FindViewHolderForAdapterPosition(index);
+            if (holder != null)
+            {
+                holder.ItemView.RequestFocus();
+                return;
+            }
+            // that card is scrolled out of view: bring it back, then focus it once it exists
+            List.ScrollToPosition(index);
+            List.PostDelayed(() => List.FindViewHolderForAdapterPosition(index)?.ItemView.RequestFocus(), 60);
+        }
 
         public RowHolder(View itemView, RecyclerView.RecycledViewPool pool, bool isTv,
             Action<HomeRow> viewAllClick, Action<MediaCard> onCardClick, Action<MediaCard, RowHolder> onCardFocused) : base(itemView)
         {
             Title = itemView.FindViewById<TextView>(Resource.Id.row_title);
             List = itemView.FindViewById<RecyclerView>(Resource.Id.row_list);
-            var layoutManager = new LinearLayoutManager(itemView.Context, LinearLayoutManager.Horizontal, false);
-            layoutManager.InitialPrefetchItemCount = 4;
-            List.SetLayoutManager(layoutManager);
+            LayoutManager = new LinearLayoutManager(itemView.Context, LinearLayoutManager.Horizontal, false);
+            LayoutManager.InitialPrefetchItemCount = 4;
+            List.SetLayoutManager(LayoutManager);
             // every row shares one pool of tiles, so scrolling vertically re-uses views instead of inflating
             List.SetRecycledViewPool(pool);
 

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TV show page: backdrop behind a left info column and a right-hand episode list -->
+<!-- TV show page, redesigned: a wide info band across the top (title, rating/meta, overview, My
+     List), then two panes below it - a season list on the left (no dropdown on TV, unlike phone)
+     and the episode list on the right. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/screen_root"
     android:layout_width="match_parent"
@@ -16,38 +18,31 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/scrim_left" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="260dp"
-        android:layout_gravity="bottom"
-        android:background="@drawable/scrim_bottom" />
+        android:background="@drawable/scrim_detail_page" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="horizontal"
-        android:paddingTop="28dp"
-        android:paddingBottom="12dp">
+        android:orientation="vertical">
 
         <LinearLayout
             android:id="@+id/detail_info"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="0.42"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:gravity="center_vertical"
             android:paddingStart="@dimen/screen_margin"
-            android:paddingEnd="24dp">
+            android:paddingEnd="@dimen/screen_margin"
+            android:paddingTop="28dp"
+            android:paddingBottom="20dp">
 
             <TextView
                 android:id="@+id/detail_title"
                 style="@style/Text.Display"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:maxLines="3"
+                android:maxLines="2"
                 android:ellipsize="end" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -58,6 +53,7 @@
                     style="@style/Text.Muted"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginEnd="10dp"
                     android:drawableStart="@drawable/ic_star"
                     android:drawablePadding="4dp"
                     android:drawableTint="@color/colorStar"
@@ -68,53 +64,65 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:maxLines="2"
+                    android:maxLines="1"
                     android:ellipsize="end" />
             </LinearLayout>
+
             <TextView
                 android:id="@+id/detail_overview"
                 style="@style/Text.Body"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:maxLines="6"
+                android:maxLines="3"
                 android:ellipsize="end" />
-            <LinearLayout
+
+            <TextView
+                android:id="@+id/detail_btn_list"
+                style="@style/Widget.App.Button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:orientation="horizontal">
-                <TextView
-                    android:id="@+id/detail_btn_list"
-                    style="@style/Widget.App.Button"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:drawableStart="@drawable/ic_add"
-                    android:text="@string/action_add_list" />
-                <TextView
-                    android:id="@+id/detail_btn_season"
-                    style="@style/Widget.App.Button.Secondary"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:drawableEnd="@drawable/ic_expand_more"
-                    android:visibility="gone" />
-            </LinearLayout>
+                android:drawableStart="@drawable/ic_add"
+                android:text="@string/action_add_list" />
         </LinearLayout>
 
-        <FrameLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="0.58">
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/detail_episodes"
-                android:layout_width="match_parent"
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal">
+
+            <!-- Season list, TV only (no dropdown here, unlike phone). DetailListRecyclerView keeps
+                 Down at the last season from escaping, and sends Up from the first one to the My
+                 List button. No panel background: the page is one continuous surface. -->
+            <com.aa.tvshows.Helper.DetailListRecyclerView
+                android:id="@+id/detail_seasons"
+                android:layout_width="220dp"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
                 android:overScrollMode="never"
-                android:paddingTop="4dp"
+                android:paddingStart="@dimen/screen_margin"
+                android:paddingEnd="12dp"
+                android:paddingTop="12dp"
                 android:paddingBottom="24dp" />
-        </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+                <com.aa.tvshows.Helper.DetailListRecyclerView
+                    android:id="@+id/detail_episodes"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:overScrollMode="never"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="@dimen/screen_margin"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="24dp" />
+            </FrameLayout>
+        </LinearLayout>
     </LinearLayout>
 
     <ProgressBar

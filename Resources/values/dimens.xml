@@ -7,6 +7,8 @@
   <!-- room for the focus scale-up so it is not clipped (TV only) -->
   <dimen name="card_focus_pad">0dp</dimen>
   <dimen name="card_corner">6dp</dimen>
+  <!-- side padding of the View All poster grid (TV keeps tiles out of the overscan area and leaves room for the focus scale-up) -->
+  <dimen name="grid_side_padding">0dp</dimen>
 
   <!-- cards -->
   <dimen name="card_poster_width">108dp</dimen>

@@ -32,6 +32,9 @@ namespace com.aa.tvshows.Helper
         public const string ScheduleDaysBackPref = "schedule_days_back_setting";
         public const string ScheduleDaysForwardPref = "schedule_days_forward_setting";
         public const string RegionPref = "pref_region";
+        public const string HomeRowsPref = "home_rows_setting";
+        /// <summary>Rows shown on the home screen until the user picks their own in Settings.</summary>
+        public static readonly string[] DefaultHomeRows = { "trending", "popular", "top_rated" };
 
 
         public static async Task<bool> IsMarkedFavorite(SeriesDetails series)
@@ -209,7 +212,7 @@ namespace com.aa.tvshows.Helper
 
         public static bool GetShowLatestEpisodesFirstSetting()
         {
-            return localPrefs.GetBoolean(ShowLatestEpisodesOrderPref, true);
+            return localPrefs.GetBoolean(ShowLatestEpisodesOrderPref, false);
         }
 
         public static string GetNumberOfVideoLinksSetting()
@@ -229,6 +232,15 @@ namespace com.aa.tvshows.Helper
         public static int GetScheduleDaysForward() => localPrefs.GetInt(ScheduleDaysForwardPref, 7);
 
         public static void SetScheduleDaysForward(int days) => localPrefs.Edit().PutInt(ScheduleDaysForwardPref, days).Commit();
+
+        /// <summary>Keys of the home rows to show (see TMDbClient.HomeRowChoices); the default three when nothing is chosen.</summary>
+        public static HashSet<string> GetHomeRows()
+        {
+            var stored = localPrefs.GetStringSet(HomeRowsPref, null);
+            return stored == null || stored.Count == 0 ? new HashSet<string>(DefaultHomeRows) : new HashSet<string>(stored);
+        }
+
+        public static string GetHomeRowsSignature() => string.Join(",", GetHomeRows().OrderBy(k => k, StringComparer.Ordinal));
 
         public static string GetRegion()
         {

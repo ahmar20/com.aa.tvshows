@@ -31,6 +31,9 @@ namespace com.aa.tvshows
         ImageView backdrop;
         TextView titleText, ratingText, metaText, overviewText, listButton, seasonButton;
         RecyclerView episodesView;
+        // TV only -- the season list replacing the dropdown; both null on phone.
+        RecyclerView seasonsView;
+        SeasonsAdapter seasonsAdapter;
         ProgressBar progress;
         TextView noEpisodesText;
         EpisodeRowsAdapter episodeAdapter;
@@ -61,8 +64,12 @@ namespace com.aa.tvshows
             overviewText = FindViewById<TextView>(Resource.Id.detail_overview);
             listButton = FindViewById<TextView>(Resource.Id.detail_btn_list);
             seasonButton = FindViewById<TextView>(Resource.Id.detail_btn_season);
+            seasonsView = FindViewById<RecyclerView>(Resource.Id.detail_seasons);
             episodesView = FindViewById<RecyclerView>(Resource.Id.detail_episodes);
             progress = FindViewById<ProgressBar>(Resource.Id.detail_progress);
+            // TV: Up from the first season / episode goes to the My List button
+            if (seasonsView is Helper.DetailListRecyclerView seasonsList) seasonsList.UpTarget = listButton;
+            if (episodesView is Helper.DetailListRecyclerView episodesList) episodesList.UpTarget = listButton;
             noEpisodesText = FindViewById<TextView>(Resource.Id.detail_no_episodes);
 
             topBar = FindViewById<View>(Resource.Id.detail_top_bar);
@@ -87,6 +94,11 @@ namespace com.aa.tvshows
             episodeAdapter = new EpisodeRowsAdapter();
             episodesView.SetAdapter(episodeAdapter);
 
+            if (seasonsView != null)
+            {
+                seasonsView.SetLayoutManager(new LinearLayoutManager(this));
+            }
+
             // nothing shows until the data it would display has actually arrived
             titleText.Visibility = ViewStates.Invisible;
             ratingText.Visibility = ViewStates.Invisible;
@@ -96,7 +108,7 @@ namespace com.aa.tvshows
             episodesView.Visibility = ViewStates.Invisible;
 
             listButton.Click += async (s, e) => await ToggleListAsync();
-            seasonButton.Click += (s, e) => ShowSeasonMenu();
+            if (seasonButton != null) seasonButton.Click += (s, e) => ShowSeasonMenu();
             overviewText.Click += (s, e) =>
             {
                 // phone: tap the synopsis to read all of it
@@ -136,6 +148,12 @@ namespace com.aa.tvshows
 
             if (show.Seasons != null && show.Seasons.Count > 0)
             {
+                if (seasonsView != null)
+                {
+                    seasonsAdapter = new SeasonsAdapter(show.Seasons);
+                    seasonsAdapter.ItemClick += position => _ = ShowSeasonAsync(show.Seasons[position]);
+                    seasonsView.SetAdapter(seasonsAdapter);
+                }
                 await ShowSeasonAsync(DefaultSeason(), isAutoSelect: true);
             }
             else
@@ -223,8 +241,18 @@ namespace com.aa.tvshows
             if (season == null) return;
 
             currentSeason = season;
-            seasonButton.Text = season.SeasonName;
-            seasonButton.Visibility = show.Seasons.Count > 1 ? ViewStates.Visible : ViewStates.Gone;
+            // Phone only -- TV shows the season list instead (seasonButton/seasonsView are the other
+            // one's null here depending on which layout got inflated). Always visible/focusable even
+            // for a single season, so ShowSeasonMenu() just pops a one-item menu rather than a dead end.
+            if (seasonButton != null)
+            {
+                seasonButton.Text = season.SeasonName;
+                seasonButton.Visibility = ViewStates.Visible;
+                seasonButton.Focusable = true;
+                seasonButton.Clickable = true;
+                seasonButton.SetCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, Resource.Drawable.ic_expand_more, 0);
+            }
+            seasonsAdapter?.SetSelected(show.Seasons.IndexOf(season));
 
             var current = ++loadVersion;
             if (!seasonCache.TryGetValue(season.SeasonNumber, out var episodes))
