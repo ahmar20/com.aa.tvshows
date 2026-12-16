@@ -10,8 +10,8 @@
     <LangVersion>latest</LangVersion>
 
     <ApplicationId>com.ahm.tv.show.media</ApplicationId>
-    <ApplicationVersion>20261203</ApplicationVersion>
-    <ApplicationDisplayVersion>3.0.0</ApplicationDisplayVersion>
+    <ApplicationVersion>20261216</ApplicationVersion>
+    <ApplicationDisplayVersion>3.1.0</ApplicationDisplayVersion>
     <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
 
     <AndroidUseAapt2>true</AndroidUseAapt2>
