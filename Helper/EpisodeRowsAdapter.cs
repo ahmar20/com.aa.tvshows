@@ -9,25 +9,27 @@ using Newtonsoft.Json;
 
 namespace com.aa.tvshows.Helper
 {
-    /// <summary>The episodes of the selected season on the show page. Tapping a row expands it in
-    /// place to show the full overview and a Play button, rather than pushing a separate episode
-    /// detail screen -- TMDB has no streams, so that screen never had anything to offer beyond the
-    /// same overview/air-date text already shown here. Play fetches its source from
-    /// EpisodeSourceProvider (a placeholder today) and hands off to PlayerActivity's ExoPlayer
-    /// setup, or to the system player chooser if that's the user's preference.</summary>
     public class EpisodeRowsAdapter : RecyclerView.Adapter
     {
         List<ShowEpisodeDetails> items = new List<ShowEpisodeDetails>();
-        // Keyed by EpisodeLink (stable identity) rather than position, since position changes
-        // when the "latest first" setting flips the sort order.
         readonly HashSet<string> expanded = new HashSet<string>();
+        readonly HashSet<string> pendingFocus = new HashSet<string>(); // rows that *just* expanded
+
         readonly HashSet<string> loadingSource = new HashSet<string>();
 
         public override int ItemCount => items.Count;
 
+        private static string GetEpisodeKey(ShowEpisodeDetails episode)
+        {
+            if (!string.IsNullOrWhiteSpace(episode.EpisodeLink))
+                return episode.EpisodeLink;
+
+            return $"{episode.SeasonNumber}_{episode.EpisodeIndex}_{episode.EpisodeFullNameNumber}";
+        }
+
         public void SetItems(IEnumerable<ShowEpisodeDetails> episodes)
         {
-            items = new List<ShowEpisodeDetails>(episodes ?? new List<ShowEpisodeDetails>());
+            items = [.. episodes ?? new List<ShowEpisodeDetails>()];
             NotifyDataSetChanged();
         }
 
@@ -38,18 +40,23 @@ namespace com.aa.tvshows.Helper
                 position =>
                 {
                     if (position < 0 || position >= items.Count) return;
-                    var key = items[position].EpisodeLink;
-                    if (!expanded.Remove(key)) expanded.Add(key);
+                    var key = GetEpisodeKey(items[position]);
+                    if (!expanded.Remove(key))
+                    {
+                        expanded.Add(key);
+                        pendingFocus.Add(key);
+                    }
                     NotifyItemChanged(position);
                 },
-                (position, context) => {});
+                PlayEpisode);
         }
 
         public override void OnBindViewHolder(RecyclerView.ViewHolder holder, int position)
         {
-            if (!(holder is EpisodeRowHolder row)) return;
+            if (holder is not EpisodeRowHolder row) return;
 
             var episode = items[position];
+            var key = GetEpisodeKey(episode);
             var number = episode.EpisodeIndex > 0 ? episode.EpisodeIndex.ToString(CultureInfo.InvariantCulture) : string.Empty;
             row.Title.Text = string.IsNullOrEmpty(number) ? episode.EpisodeFullNameNumber : $"{number}. {episode.EpisodeFullNameNumber}";
 
@@ -65,16 +72,99 @@ namespace com.aa.tvshows.Helper
             row.Overview.Text = episode.EpisodeSummary;
             row.Overview.Visibility = string.IsNullOrWhiteSpace(episode.EpisodeSummary) ? ViewStates.Gone : ViewStates.Visible;
 
-            // Expanded: full overview, no 3-line clip.
-            var isExpanded = expanded.Contains(episode.EpisodeLink);
+            var isExpanded = expanded.Contains(key);
+            var isLoading = loadingSource.Contains(key);
+
             row.Overview.SetMaxLines(isExpanded ? int.MaxValue : 3);
+            row.PlayButton.Visibility = isExpanded ? ViewStates.Visible : ViewStates.Gone;
+            row.PlayButton.Enabled = !isLoading;
+            row.PlayButton.Text = isLoading
+                ? row.PlayButton.Resources.GetString(Resource.String.action_loading)
+                : row.PlayButton.Resources.GetString(Resource.String.action_play);
 
             AppView.LoadPicture(row.Thumb, episode.EpisodeImage);
-            // no still yet (unaired): show the episode number in its place
             row.Number.Text = number;
             row.Number.Visibility = string.IsNullOrEmpty(episode.EpisodeImage) ? ViewStates.Visible : ViewStates.Gone;
+
+            if (isExpanded && pendingFocus.Remove(episode.EpisodeLink))
+            {
+                // Post, not RequestFocus() directly - the button just became Visible this same pass
+                // and isn't laid out/focusable yet until the next layout cycle.
+                row.PlayButton.Post(() => row.PlayButton.RequestFocus());
+            }
         }
 
+        async void PlayEpisode(int position, Context context)
+        {
+            if (position < 0 || position >= items.Count) return;
+            if (items[position] != null && DateTime.Parse(items[position].EpisodeAirDate) > DateTime.Now)
+            {
+                Error.Instance.ShowErrorTip("This episode is not watchable, the air date is in the future.", context);
+                return;
+            }
+            var episode = items[position];
+            var key = GetEpisodeKey(episode);
+            if (loadingSource.Contains(key)) return;
+
+            loadingSource.Add(key);
+            NotifyItemChanged(position);
+
+            var streams = new List<StreamingUri>();
+            try
+            {
+                streams.AddRange(Sources.GenerateEmbedLinks(tmdbId: episode.ShowTmdbId, seasonNumber: episode.SeasonNumber, episodeNumber: episode.EpisodeIndex));
+                //if (await WebData.SearchSeasonPageByImdbIdAsync(episode.EpisodeLink, seasonNumber: episode.SeasonNumber)
+                //    is not Sources.HDHub4U_Season_Link seasonLink)
+                //{
+                //    Error.Instance.ShowErrorTip("Failed to find season page for the episode.", context);
+                //}
+                //else
+                //{
+                //    seasonLink.EpisodeNumber = episode.EpisodeIndex;
+                //    var hlsLink = await WebData.GetEpisodeStreamingLinkFromSeasonPageAsync(seasonLink);
+                //    hlsLink?.ForEach(link =>
+                //    {
+                //        if (!string.IsNullOrWhiteSpace(link))
+                //            streams.Add(new StreamingUri
+                //            {
+                //                StreamingUrl = new Uri(link),
+                //                StreamingQuality = "HLS",
+                //                PosterUrl = episode.EpisodeImage
+                //            });
+                //    });
+                //}
+            }
+            finally
+            {
+                loadingSource.Remove(key);
+                var current = items.IndexOf(episode);
+                if (current >= 0) NotifyItemChanged(current);
+            }
+
+            if (streams == null || streams.Count == 0)
+            {
+                Error.Instance.ShowErrorTip("No playback source is available for this episode yet.", context);
+                return;
+            }
+
+            var firstUrl = streams[0].StreamingUrl?.OriginalString ?? string.Empty;
+            var isDirectVideo = firstUrl.ToLowerInvariant().Contains(".mp4")
+                                || firstUrl.ToLowerInvariant().Contains(".m3u8")
+                                || firstUrl.ToLowerInvariant().Contains(".mpd");
+
+            if (StorageData.GetUseExternalMediaPlayerSetting() && isDirectVideo)
+            {
+                var viewIntent = new Intent(Intent.ActionView);
+                viewIntent.SetDataAndType(Android.Net.Uri.Parse(firstUrl), "video/*");
+                context.StartActivity(Intent.CreateChooser(viewIntent, "Open video using"));
+            }
+            else
+            {
+                var intent = new Intent(context, typeof(PlayerActivity));
+                intent.PutExtra("mediaStreams", JsonConvert.SerializeObject(streams));
+                context.StartActivity(intent);
+            }
+        }
     }
 
     public class EpisodeRowHolder : RecyclerView.ViewHolder
@@ -84,6 +174,7 @@ namespace com.aa.tvshows.Helper
         public TextView Title { get; }
         public TextView Meta { get; }
         public TextView Overview { get; }
+        public Button PlayButton { get; }
 
         public EpisodeRowHolder(View itemView, Action<int> toggleExpand, Action<int, Context> play) : base(itemView)
         {
@@ -92,23 +183,58 @@ namespace com.aa.tvshows.Helper
             Title = itemView.FindViewById<TextView>(Resource.Id.ep_title);
             Meta = itemView.FindViewById<TextView>(Resource.Id.ep_meta);
             Overview = itemView.FindViewById<TextView>(Resource.Id.ep_overview);
+            PlayButton = itemView.FindViewById<Button>(Resource.Id.ep_play_btn);
 
             itemView.Click += (s, e) =>
             {
                 var position = AdapterPosition;
                 if (position >= 0) toggleExpand(position);
             };
+            PlayButton.Click += (s, e) =>
+            {
+                var position = AdapterPosition;
+                if (position >= 0) play(position, itemView.Context);
+            };
+            PlayButton.SetOnKeyListener(new RowBoundaryKeyListener(direction =>
+            {
+                itemView.RequestFocus(); // hands off to the row's own default focus search
+                return itemView.FocusSearch(direction);
+            }));
         }
     }
 
     public static class DateText
     {
-        /// <summary>"2026-11-19" becomes "Nov 19, 2026"; anything unparseable is returned as is.</summary>
         public static string Short(string isoDate)
         {
             return DateTime.TryParse(isoDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
                 ? date.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)
                 : isoDate;
+        }
+    }
+
+    /// Catches a key press on one view and hands it to a callback instead of letting the system's
+    /// default FocusSearch run from that exact view.
+    public class RowBoundaryKeyListener(Func<FocusSearchDirection, View> redirect) : Java.Lang.Object, View.IOnKeyListener
+    {
+        readonly Func<FocusSearchDirection, View> redirect = redirect;
+
+        public bool OnKey(View v, Keycode keyCode, KeyEvent e)
+        {
+            if (e.Action != KeyEventActions.Down) return false;
+            FocusSearchDirection? direction = keyCode switch
+            {
+                Keycode.DpadUp => FocusSearchDirection.Up,
+                Keycode.DpadDown => FocusSearchDirection.Down,
+                Keycode.DpadLeft => FocusSearchDirection.Left,
+                Keycode.DpadRight => FocusSearchDirection.Right,
+                _ => null
+            };
+            if (direction == null) return false;
+
+            var next = redirect(direction.Value);
+            next?.RequestFocus();
+            return true; // consumed either way - never let the default search run from the button itself
         }
     }
 }
