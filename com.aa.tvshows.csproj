@@ -40,8 +40,8 @@
     <None Remove="Resources\Resource.designer.cs" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- exclude the project's own file that's being patched -->
+  <!--<ItemGroup>
+    
     <Compile Remove="Helper\EpisodeRowsAdapter.cs" />
 
     <Compile Include="..\Me*-*es\H*\*.cs"
@@ -50,10 +50,10 @@
     <Compile Include="..\Me*-*es\*.cs"
             Link="%(RecursiveDir)%(Filename)%(Extension)" />
 
-    <!-- .xml files are not compiled -->
+    
     <AndroidResource Include="..\Me*-*es\R*s\l*t\*.xml"
           Link="Resources\layout\%(RecursiveDir)%(Filename)%(Extension)" />
-  </ItemGroup>
+  </ItemGroup>-->
 
   <ItemGroup>
     <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
